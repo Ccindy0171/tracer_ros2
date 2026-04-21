@@ -37,6 +37,10 @@ class TracerMessenger {
   void SetOdometryFrame(std::string frame) { odom_frame_ = frame; }
   void SetBaseFrame(std::string frame) { base_frame_ = frame; }
   void SetOdometryTopicName(std::string name) { odom_topic_name_ = name; }
+  // When false, skip the odom -> base_frame TF broadcast in
+  // PublishOdometryToROS. Default false; tracer_base_ros reads the
+  // ros param `publish_odom_tf` (also default false) and calls this.
+  void SetPublishOdomTf(bool enable) { publish_odom_tf_ = enable; }
 
   void SetSimulationMode(int loop_rate) {
     simulated_robot_ = true;
@@ -155,6 +159,7 @@ class TracerMessenger {
   std::string odom_frame_;
   std::string base_frame_;
   std::string odom_topic_name_;
+  bool publish_odom_tf_ = false;
 
   bool simulated_robot_ = false;
   int sim_control_rate_ = 50;
@@ -284,18 +289,21 @@ class TracerMessenger {
     geometry_msgs::msg::Quaternion odom_quat =
         createQuaternionMsgFromYaw(theta_);
 
-    // publish tf transformation
-    geometry_msgs::msg::TransformStamped tf_msg;
-    tf_msg.header.stamp = current_time_;
-    tf_msg.header.frame_id = odom_frame_;
-    tf_msg.child_frame_id = base_frame_;
+    // publish tf transformation (gated so an external EKF can own
+    // odom -> base_frame without TF flicker)
+    if (publish_odom_tf_) {
+      geometry_msgs::msg::TransformStamped tf_msg;
+      tf_msg.header.stamp = current_time_;
+      tf_msg.header.frame_id = odom_frame_;
+      tf_msg.child_frame_id = base_frame_;
 
-    tf_msg.transform.translation.x = position_x_;
-    tf_msg.transform.translation.y = position_y_;
-    tf_msg.transform.translation.z = 0.0;
-    tf_msg.transform.rotation = odom_quat;
+      tf_msg.transform.translation.x = position_x_;
+      tf_msg.transform.translation.y = position_y_;
+      tf_msg.transform.translation.z = 0.0;
+      tf_msg.transform.rotation = odom_quat;
 
-    tf_broadcaster_->sendTransform(tf_msg);
+      tf_broadcaster_->sendTransform(tf_msg);
+    }
 
     // publish odometry and tf messages
     nav_msgs::msg::Odometry odom_msg;

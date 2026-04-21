@@ -32,6 +32,11 @@ class TracerBaseRos : public rclcpp::Node {
   std::string base_frame_;
   std::string odom_topic_name_;
 
+  // When false (default), the messenger does NOT broadcast
+  // odom -> base_frame on /tf. Turn this off so an external EKF (e.g.
+  // robot_localization) can own that edge without TF flicker.
+  bool publish_odom_tf_ = false;
+
   bool is_tracer_mini_ = false;
   // bool is_omni_wheel_ = false;
 
